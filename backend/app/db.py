@@ -5,7 +5,9 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 # New file name: the old database has no user column
 URL = os.getenv("DATABASE_URL", "sqlite:///patchrank_v2.db")
-engine = create_engine(URL, connect_args={"check_same_thread": False} if URL.startswith("sqlite") else {})
+if URL.startswith("postgresql://"):
+    URL = URL.replace("postgresql://", "postgresql+psycopg://", 1)
+engine = create_engine(URL, pool_pre_ping=True, connect_args={"check_same_thread": False} if URL.startswith("sqlite") else {})
 Session = sessionmaker(engine)
 
 def now():

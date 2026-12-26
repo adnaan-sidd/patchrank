@@ -11,6 +11,11 @@ from web import run as run_audit  # reuses the working audit and fix logic
 app = FastAPI(title="PatchRank API")
 app.include_router(auth_router)
 
+# A restart kills running scans, so don't leave them stuck (single server only)
+with Session.begin() as db:
+    for old in db.scalars(select(Scan).where(Scan.status == "running")):
+        old.status, old.result = "failed", {"error": "Interrupted by a restart. Scan again."}
+
 class NewScan(BaseModel):
     url: str = Field(min_length=3, max_length=2000)
 

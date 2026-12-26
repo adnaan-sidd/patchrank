@@ -13,6 +13,7 @@ failures: dict[str, list[float]] = {}  # in memory, resets on restart
 class Credentials(BaseModel):
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", max_length=200)
     password: str = Field(min_length=8, max_length=200)
+    invite: str = Field("", max_length=100)
 
 def digest(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
@@ -38,6 +39,11 @@ def current_user(session: str | None = Cookie(None)) -> int:
 
 @router.post("/register")
 def register(c: Credentials, response: Response):
+    code = os.getenv("INVITE_CODE", "")
+    if os.getenv("RENDER") and not code:
+        raise HTTPException(403, "Registration is closed")
+    if code and not hmac.compare_digest(c.invite.encode(), code.encode()):
+        raise HTTPException(403, "Wrong invite code")
     salt = os.urandom(16)
     try:
         with Session.begin() as db:

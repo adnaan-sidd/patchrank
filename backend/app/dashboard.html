@@ -35,7 +35,8 @@ button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
 <div class="card" id="login" hidden style="max-width:380px;margin:80px auto">
 <div class="brand">PatchRank</div><p class="mute">Log in or create an account.</p>
 <div class="bar"><input id="email" type="email" aria-label="Email" placeholder="Email">
-<input id="password" type="password" aria-label="Password" placeholder="Password, 8+ characters"></div>
+<input id="password" type="password" aria-label="Password" placeholder="Password, 8+ characters">
+<input id="invite" aria-label="Invite code" placeholder="Invite code (new accounts)"></div>
 <div class="bar"><button class="main" id="signin">Log in</button><button id="signup">Create account</button></div>
 <p id="authmsg" role="alert"></p></div>
 <div class="app" id="app" hidden>
@@ -138,7 +139,7 @@ $("demo").onclick = () => { selected = null; render(sample, "Sample report with 
 function signedIn(yes) { $("login").hidden = yes; $("app").hidden = !yes; }
 async function auth(action) {
   const r = await fetch("/api/auth/" + action, {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({email: $("email").value.trim(), password: $("password").value})});
+    body: JSON.stringify({email: $("email").value.trim(), password: $("password").value, invite: $("invite").value.trim()})});
   if (r.ok) { $("password").value = ""; $("authmsg").textContent = ""; refresh(); return; }
   const data = await r.json();
   $("authmsg").textContent = typeof data.detail === "string" ? data.detail : "Enter a valid email and a password of 8 or more characters.";
