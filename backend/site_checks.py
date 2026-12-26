@@ -7,7 +7,7 @@ from app.crawler.safety import check_url, UnsafeURL
 from app.audit.checks import issue
 
 def site_checks(pages, client=None, checker=check_url, max_links=30):
-    if not pages:
+    if not pages or pages[0]["status"] in (401, 403, 429):
         return []
     client = client or httpx.Client(timeout=10, headers={"User-Agent": AGENT})
     root = pages[0]["url"]

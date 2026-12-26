@@ -5,6 +5,9 @@ def issue(url, code, severity, problem, fix):
 
 def audit_page(page):
     url, status = page["url"], page["status"]
+    if status in (401, 403, 429):
+        return [issue(url, "blocked", "medium", f"The website blocked our scanner ({status})",
+                      "This page could not be checked. If you own the site, allow PatchRankBot in your firewall or bot settings.")]
     if status is None or status >= 400:
         return [issue(url, "broken_page", "high", f"Page failed to load ({status})",
                       "Restore the page, redirect it, or remove links to it.")]
