@@ -10,6 +10,8 @@ from web import run as run_audit  # reuses the working audit and fix logic
 
 app = FastAPI(title="PatchRank API")
 app.include_router(auth_router)
+from app.report import router as report_router
+app.include_router(report_router)
 
 # A restart kills running scans, so don't leave them stuck (single server only)
 with Session.begin() as db:

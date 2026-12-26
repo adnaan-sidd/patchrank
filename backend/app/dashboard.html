@@ -124,6 +124,11 @@ async function refresh() {
     shown = key;
     const res = scan.result || {};
     render(res, scan.status === "running" ? "Scanning. This can take a few minutes." : res.error || `Checked ${res.pages} page(s) and found ${res.issues.length} issue(s).`);
+    if (scan.status === "done") {
+      const link = el("a", "Download report", $("report"));
+      link.href = `/api/scans/${id}/report`;
+      link.style.color = "var(--blue)";
+    }
   } catch (e) { if (!e.message.includes("(401)")) $("status").textContent = "Cannot load scans. Check that the server is running. " + e.message; }
 }
 $("go").onclick = async () => {
