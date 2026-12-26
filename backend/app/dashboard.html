@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PatchRank</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f7fb;--panel:#fff;--ink:#14213d;--mute:#55617a;--line:#d5dbe8;--blue:#2447d8;--high:#c4321f;--medium:#94600a;--low:#4b6478}
+@media(prefers-color-scheme:dark){:root{--bg:#101a30;--panel:#18243f;--ink:#e9eefb;--mute:#a7b4d0;--line:#2d3b5e;--blue:#8aa5ff;--high:#ff8b7b;--medium:#f0bc5e;--low:#9dbbd0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+.app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:24px 16px}
+.brand{font:700 1.5rem Georgia,serif}
+main{width:100%;max-width:900px;margin:auto;padding:32px 24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}
+.stats b{display:block;font-size:1.9rem}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+@media(max-width:760px){.app{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.stats{grid-template-columns:repeat(2,1fr)}}
+h1{font-size:1.5rem;margin:0 0 4px}
+h2{font-size:1.15rem;margin:32px 0 8px}
+p{margin:4px 0}.mute{color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+input{flex:1;min-width:220px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:8px 14px}
+button.main{background:var(--blue);border-color:var(--blue);color:var(--bg);font-weight:600}
+button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.history{display:flex;flex-direction:column;gap:6px}.history button{text-align:left}
+.preview{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:12px 0}
+.preview .t{color:var(--blue);font-size:1.25rem}
+.preview button{margin:10px 6px 0 0}
+.issue{border-top:1px solid var(--line);padding:14px 0}.issue:first-child{border-top:0}
+.high{color:var(--high)}.medium{color:var(--medium)}.low{color:var(--low)}
+</style>
+<div class="app">
+<aside><div class="brand">PatchRank</div><h2>Your scans</h2>
+<div class="history" id="history"><p class="mute">No scans yet.</p></div></aside>
+<main>
+<div class="card"><h1>Scan a website</h1>
+<p class="mute">Find what is hurting your website in search, and get the fix.</p>
+<div class="bar"><input id="url" aria-label="Website address" placeholder="your-site.com">
+<button class="main" id="go">Scan website</button><button id="demo">View sample report</button></div></div>
+<p id="status" role="status"></p>
+<div id="report"></div>
+</main></div>
+<script>
+const $ = id => document.getElementById(id);
+let selected = null, shown = "";
+const el = (tag, text, parent, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; parent.append(e); return e; };
+const sample = {pages: 3, suggestions: [{url: "https://example-bakery.test/", title: "Fresh Bread and Cakes, Baked Daily | Example Bakery", description: "Order fresh bread, celebration cakes and pastries from Example Bakery. See today's menu and opening hours."}],
+  issues: [{severity: "high", problem: "Broken link to https://example-bakery.test/menu-old", url: "https://example-bakery.test/", fix: "Update or remove this link."},
+  {severity: "medium", problem: "2 image(s) lack alt text", url: "https://example-bakery.test/cakes", fix: "Describe each image in a few words."}]};
+
+function copyButton(parent, label, text) {
+  const b = el("button", label, parent);
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; } catch { b.textContent = "Copy failed"; }
+    setTimeout(() => b.textContent = label, 1500);
+  };
+}
+function render(res, note) {
+  const box = $("report"); box.replaceChildren();
+  $("status").textContent = note;
+  if (!res.issues) return;
+  const stats = el("div", "", box, "stats");
+  const count = level => res.issues.filter(i => i.severity === level).length;
+  [["Pages checked", res.pages, ""], ["High priority", count("high"), "high"], ["Medium priority", count("medium"), "medium"], ["Low priority", count("low"), "low"]].forEach(([label, n, cls]) => {
+    const c = el("div", "", stats, "card"); el("b", n, c, cls); el("span", label, c, "mute");
+  });
+  if (res.suggestions.length) el("h2", "Suggested search listings", box);
+  res.suggestions.forEach(s => {
+    const c = el("div", "", box, "preview");
+    el("p", s.url, c, "mute"); el("p", s.title, c, "t"); el("p", s.description, c);
+    copyButton(c, "Copy title", s.title); copyButton(c, "Copy description", s.description);
+  });
+  el("h2", res.issues.length ? "What to fix, most urgent first" : "No issues found by these checks", box);
+  const filters = el("div", "", box, "filters"), list = el("div", "", box, "card");
+  const show = level => {
+    list.replaceChildren();
+    [...filters.children].forEach(b => b.setAttribute("aria-pressed", b.dataset.level === level));
+    const items = res.issues.filter(i => level === "all" || i.severity === level);
+    if (!items.length) el("p", "No issues at this priority.", list, "mute");
+    items.forEach(i => {
+      const c = el("div", "", list, "issue");
+      el("p", `${i.severity[0].toUpperCase() + i.severity.slice(1)} priority: ${i.problem}`, c, i.severity);
+      el("p", i.fix, c); el("p", i.url, c, "mute");
+    });
+  };
+  ["all", "high", "medium", "low"].forEach(level => {
+    const b = el("button", level[0].toUpperCase() + level.slice(1), filters);
+    b.dataset.level = level; b.onclick = () => show(level);
+  });
+  show("all");
+}
+async function api(path = "", options) {
+  const r = await fetch("/api/scans" + path, options);
+  if (!r.ok) throw new Error("Request failed (" + r.status + ")");
+  return r.json();
+}
+async function refresh() {
+  try {
+    const list = await api();
+    if (list.length) {
+      $("history").replaceChildren();
+      list.forEach(s => {
+        const b = el("button", `${s.url} (${s.status})`, $("history"));
+        b.setAttribute("aria-pressed", s.id === selected);
+        b.onclick = () => { selected = s.id; shown = ""; refresh(); };
+      });
+    }
+    if (!selected) return;
+    const id = selected, scan = await api("/" + id), key = id + scan.status;
+    if (id !== selected || key === shown) return;
+    shown = key;
+    const res = scan.result || {};
+    render(res, scan.status === "running" ? "Scanning. This can take a few minutes." : res.error || `Checked ${res.pages} page(s) and found ${res.issues.length} issue(s).`);
+  } catch (e) { $("status").textContent = "Cannot load scans. Check that the server is running. " + e.message; }
+}
+$("go").onclick = async () => {
+  const url = $("url").value.trim();
+  if (url.length < 3) { $("status").textContent = "Enter a website address first."; return; }
+  try {
+    const scan = await api("", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url})});
+    selected = scan.id; shown = ""; $("url").value = ""; refresh();
+  } catch (e) { $("status").textContent = "Could not start the scan. " + e.message; }
+};
+$("url").onkeydown = e => { if (e.key === "Enter") $("go").click(); };
+$("demo").onclick = () => { selected = null; render(sample, "Sample report with made-up data."); };
+refresh(); setInterval(refresh, 3000);
+</script></html>

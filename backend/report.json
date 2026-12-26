@@ -1,0 +1,40 @@
+﻿{
+  "pages_crawled": 2,
+  "issues": [
+    {
+      "url": "https://the-site.com",
+      "code": "no_description",
+      "severity": "medium",
+      "problem": "Missing meta description",
+      "fix": "Add a one or two sentence summary of the page."
+    },
+    {
+      "url": "https://the-site.com",
+      "code": "h1_count",
+      "severity": "medium",
+      "problem": "Page should have one clear main heading",
+      "fix": "Use a single <h1> for the main topic."
+    },
+    {
+      "url": "https://the-site.com",
+      "code": "no_alt",
+      "severity": "medium",
+      "problem": "3 image(s) lack alt text",
+      "fix": "Describe each image; use alt=\"\" if decorative."
+    },
+    {
+      "url": "https://the-site.com/GEframeset.htm",
+      "code": "no_description",
+      "severity": "medium",
+      "problem": "Missing meta description",
+      "fix": "Add a one or two sentence summary of the page."
+    },
+    {
+      "url": "https://the-site.com/GEframeset.htm",
+      "code": "h1_count",
+      "severity": "medium",
+      "problem": "Page should have one clear main heading",
+      "fix": "Use a single <h1> for the main topic."
+    }
+  ]
+}
