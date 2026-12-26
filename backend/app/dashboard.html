@@ -125,6 +125,15 @@ async function refresh() {
     const res = scan.result || {};
     render(res, scan.status === "running" ? "Scanning. This can take a few minutes." : res.error || `Checked ${res.pages} page(s) and found ${res.issues.length} issue(s).`);
     if (scan.status === "done") {
+      const diff = await api(`/${id}/changes`);
+      if (id !== selected) return;
+      if (diff.previous) {
+        const c = el("div", "", $("report"), "card");
+        el("h2", `Since your scan on ${diff.previous}`, c);
+        el("p", `${diff.gone.length} no longer reported, ${diff.new.length} new, ${diff.remaining} remaining`, c);
+        diff.gone.forEach(i => el("p", `No longer reported: ${i.problem} (${i.url})`, c, "mute"));
+        diff.new.forEach(i => el("p", `New: ${i.problem} (${i.url})`, c, i.severity));
+      }
       const link = el("a", "Download report", $("report"));
       link.href = `/api/scans/${id}/report`;
       link.style.color = "var(--blue)";
