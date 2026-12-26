@@ -11,8 +11,13 @@ MAX_BYTES = 2_000_000
 def fetch(client, url, checker=check_url):
     """GET with every redirect re-checked and the body size capped."""
     for _ in range(5):
-        checker(url)
-        with client.stream("GET", url) as r:
+        ip = checker(url)
+        target, headers, extensions = httpx.URL(url), {}, {}
+        if ip:
+            headers = {"Host": target.netloc.decode(), "Connection": "close"}
+            extensions = {"sni_hostname": target.host}  # certificate still checked
+            target = target.copy_with(host=ip)
+        with client.stream("GET", target, headers=headers, extensions=extensions) as r:
             if r.is_redirect:
                 url = urljoin(url, r.headers.get("location", ""))
                 continue
