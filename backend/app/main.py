@@ -1,15 +1,15 @@
 from pathlib import Path
 from fastapi.responses import HTMLResponse
-from fastapi import BackgroundTasks, FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
-from app.db import Scan, Session
+from datetime import timedelta
+from sqlalchemy import func, select
+from app.db import Scan, Session, now
+from app.auth import current_user, router as auth_router
 from web import run as run_audit  # reuses the working audit and fix logic
 
 app = FastAPI(title="PatchRank API")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"],
-                   allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth_router)
 
 class NewScan(BaseModel):
     url: str = Field(min_length=3, max_length=2000)
@@ -33,9 +33,13 @@ def process(scan_id: int, url: str):
         scan.status, scan.result = status, result
 
 @app.post("/api/scans", status_code=202)
-def create_scan(body: NewScan, tasks: BackgroundTasks):
+def create_scan(body: NewScan, tasks: BackgroundTasks, user: int = Depends(current_user)):
     with Session.begin() as db:
-        scan = Scan(url=body.url)
+        since = now() - timedelta(days=1)
+        used = db.scalar(select(func.count()).select_from(Scan).where(Scan.user_id == user, Scan.created > since))
+        if used >= 10:
+            raise HTTPException(429, "Daily limit of 10 scans reached")
+        scan = Scan(url=body.url, user_id=user)
         db.add(scan)
         db.flush()
         data = as_dict(scan)
@@ -43,15 +47,15 @@ def create_scan(body: NewScan, tasks: BackgroundTasks):
     return data
 
 @app.get("/api/scans")
-def list_scans():
+def list_scans(user: int = Depends(current_user)):
     with Session() as db:
-        return [as_dict(s) for s in db.scalars(select(Scan).order_by(Scan.id.desc()).limit(50))]
+        return [as_dict(s) for s in db.scalars(select(Scan).where(Scan.user_id == user).order_by(Scan.id.desc()).limit(50))]
 
 @app.get("/api/scans/{scan_id}")
-def get_scan(scan_id: int):
+def get_scan(scan_id: int, user: int = Depends(current_user)):
     with Session() as db:
         scan = db.get(Scan, scan_id)
-        if not scan:
+        if not scan or scan.user_id != user:
             raise HTTPException(404, "Scan not found")
         return as_dict(scan, full=True)
 

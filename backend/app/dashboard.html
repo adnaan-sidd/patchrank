@@ -6,6 +6,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#101a30;--panel:#18243f;--ink:#e9eefb;--mute:#a7b4d0;--line:#2d3b5e;--blue:#8aa5ff;--high:#ff8b7b;--medium:#f0bc5e;--low:#9dbbd0}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+[hidden]{display:none!important}
 .app{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
 aside{background:var(--panel);border-right:1px solid var(--line);padding:24px 16px}
 .brand{font:700 1.5rem Georgia,serif}
@@ -31,8 +32,14 @@ button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
 .issue{border-top:1px solid var(--line);padding:14px 0}.issue:first-child{border-top:0}
 .high{color:var(--high)}.medium{color:var(--medium)}.low{color:var(--low)}
 </style>
-<div class="app">
-<aside><div class="brand">PatchRank</div><h2>Your scans</h2>
+<div class="card" id="login" hidden style="max-width:380px;margin:80px auto">
+<div class="brand">PatchRank</div><p class="mute">Log in or create an account.</p>
+<div class="bar"><input id="email" type="email" aria-label="Email" placeholder="Email">
+<input id="password" type="password" aria-label="Password" placeholder="Password, 8+ characters"></div>
+<div class="bar"><button class="main" id="signin">Log in</button><button id="signup">Create account</button></div>
+<p id="authmsg" role="alert"></p></div>
+<div class="app" id="app" hidden>
+<aside><div class="brand">PatchRank</div><p><button id="logout">Log out</button></p><h2>Your scans</h2>
 <div class="history" id="history"><p class="mute">No scans yet.</p></div></aside>
 <main>
 <div class="card"><h1>Scan a website</h1>
@@ -93,6 +100,9 @@ function render(res, note) {
 }
 async function api(path = "", options) {
   const r = await fetch("/api/scans" + path, options);
+  if (r.status === 401) signedIn(false);
+  else signedIn(true);
+  if (r.status === 429) throw new Error((await r.json()).detail);
   if (!r.ok) throw new Error("Request failed (" + r.status + ")");
   return r.json();
 }
@@ -125,5 +135,17 @@ $("go").onclick = async () => {
 };
 $("url").onkeydown = e => { if (e.key === "Enter") $("go").click(); };
 $("demo").onclick = () => { selected = null; render(sample, "Sample report with made-up data."); };
+function signedIn(yes) { $("login").hidden = yes; $("app").hidden = !yes; }
+async function auth(action) {
+  const r = await fetch("/api/auth/" + action, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({email: $("email").value.trim(), password: $("password").value})});
+  if (r.ok) { $("password").value = ""; $("authmsg").textContent = ""; refresh(); return; }
+  const data = await r.json();
+  $("authmsg").textContent = typeof data.detail === "string" ? data.detail : "Enter a valid email and a password of 8 or more characters.";
+}
+$("signin").onclick = () => auth("login");
+$("signup").onclick = () => auth("register");
+$("password").onkeydown = e => { if (e.key === "Enter") auth("login"); };
+$("logout").onclick = async () => { await fetch("/api/auth/logout", {method: "POST"}); location.reload(); };
 refresh(); setInterval(refresh, 3000);
 </script></html>
