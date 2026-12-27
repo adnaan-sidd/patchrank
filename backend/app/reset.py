@@ -34,18 +34,22 @@ def send_link(email):
     with Session.begin() as db:
         user = db.scalar(select(User).where(User.email == email))
         if not user:
+            print("Reset: no account with that email in this database", flush=True)
             return
         token = secrets.token_urlsafe(32)
         db.execute(delete(Reset).where(Reset.user_id == user.id))
         db.add(Reset(token_hash=hashed(token), user_id=user.id, expires=time.time() + 1800))
     link = f"{os.getenv('APP_URL', '').rstrip('/')}/reset#{token}"
+    missing = [n for n in ("BREVO_API_KEY", "MAIL_FROM", "APP_URL") if not os.getenv(n)]
+    print("Reset: account found. Missing settings:", missing or "none", flush=True)
     try:
-        httpx.post("https://api.brevo.com/v3/smtp/email", timeout=20,
+        reply = httpx.post("https://api.brevo.com/v3/smtp/email", timeout=20,
                    headers={"api-key": os.getenv("BREVO_API_KEY", "")},
                    json={"sender": {"name": "PatchRank", "email": os.getenv("MAIL_FROM", "")},
                          "to": [{"email": email}], "subject": "Reset your PatchRank password",
                          "textContent": f"Set a new password (link works for 30 minutes):\n{link}\n\n"
-                                        "If you did not ask for this, ignore this email."}).raise_for_status()
+                                        "If you did not ask for this, ignore this email."})
+        print("Reset: Brevo replied", reply.status_code, reply.text[:200], flush=True)
     except httpx.HTTPError as e:
         print("Reset email failed:", e)
 
