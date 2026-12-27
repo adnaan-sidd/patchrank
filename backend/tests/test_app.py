@@ -70,3 +70,21 @@ def test_deleting_an_account_removes_its_data():
     assert client.get("/api/scans").status_code == 401
     login = {"email": email, "password": "password123"}
     assert client.post("/api/auth/login", json=login).status_code == 401
+
+def test_failed_weekly_scan_is_retried_the_next_day(monkeypatch):
+    import time
+    from app.monitor import Monitor, Session, WEEK
+    client, _ = new_user()
+    scan = client.post("/api/scans", json={"url": "retry.example"}).json()["id"]
+    client.post(f"/api/scans/{scan}/monitor")
+    with Session.begin() as db:
+        db.query(Monitor).update({"last_run": 0})
+    def fail(url):
+        raise RuntimeError("site down")
+    monkeypatch.setattr(main, "run_audit", fail)
+    monkeypatch.setenv("CRON_SECRET", "test-secret")
+    r = client.post("/api/cron/weekly", headers={"x-cron-secret": "test-secret"})
+    assert r.json() == {"remaining": 0}
+    with Session() as db:
+        wait = db.query(Monitor).one().last_run + WEEK - time.time()
+    assert 0 < wait <= 86400

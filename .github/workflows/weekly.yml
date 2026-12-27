@@ -1,7 +1,7 @@
-name: Weekly scans
+name: Scheduled scans
 on:
   schedule:
-    - cron: "30 3 * * 1"   # Mondays 09:00 India time
+    - cron: "30 3 * * *"   # daily 09:00 India time
   workflow_dispatch:
 jobs:
   scan:

@@ -80,13 +80,17 @@ def weekly(x_cron_secret: str = Header("")):
         monitor = db.scalar(select(Monitor).where(due).limit(1))
         if not monitor:
             return {"remaining": 0}
-        monitor.last_run = time.time()
-        user, url = monitor.user_id, monitor.url
+        monitor.last_run = time.time() - WEEK + 86400  # retried tomorrow unless it succeeds
+        user, url, monitor_id = monitor.user_id, monitor.url, monitor.id
         scan = Scan(url=url, user_id=user)
         db.add(scan)
         db.flush()
         scan_id = scan.id
     process(scan_id, url)
+    with Session.begin() as db:
+        monitor = db.get(Monitor, monitor_id)
+        if monitor and db.get(Scan, scan_id).status == "done":
+            monitor.last_run = time.time()
     issues = new_issues(user, scan_id)
     if issues:
         with Session() as db:
