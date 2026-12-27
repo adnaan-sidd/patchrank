@@ -40,7 +40,11 @@ button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
 <div class="bar"><button class="main" id="signin">Log in</button><button id="signup">Create account</button></div>
 <p id="authmsg" role="alert"></p><p><a href="/reset" style="color:var(--blue)">Forgot password?</a></p></div>
 <div class="app" id="app" hidden>
-<aside><div class="brand">PatchRank</div><p><button id="logout">Log out</button><button id="resend" hidden>Resend verification email</button></p><h2>Your scans</h2>
+<aside><div class="brand">PatchRank</div><p><button id="logout">Log out</button><button id="resend" hidden>Resend verification email</button></p><details><summary>Connect WordPress</summary>
+<input id="wpsite" placeholder="https://your-site.com" aria-label="Site address">
+<input id="wpuser" placeholder="WordPress username" aria-label="WordPress username">
+<input id="wppass" type="password" placeholder="Application password" aria-label="Application password">
+<button id="wpconnect">Connect</button><button id="wpdisconnect">Disconnect</button></details><h2>Your scans</h2>
 <div class="history" id="history"><p class="mute">No scans yet.</p></div></aside>
 <main>
 <div class="card"><h1>Scan a website</h1>
@@ -79,6 +83,16 @@ function render(res, note) {
     const c = el("div", "", box, "preview");
     el("p", s.url, c, "mute"); el("p", s.title, c, "t"); el("p", s.description, c);
     copyButton(c, "Copy title", s.title); copyButton(c, "Copy description", s.description);
+    if (selected) ["apply", "undo"].forEach(action => {
+      const b = el("button", action === "apply" ? "Apply to WordPress" : "Undo", c);
+      const id = selected;
+      b.onclick = async () => {
+        if (action === "apply" && !confirm("Publish this title and description on " + s.url + "?")) return;
+        b.disabled = true;
+        await wordpress(`/api/scans/${id}/wordpress/${action}`, "POST", {url: s.url});
+        b.disabled = false;
+      };
+    });
   });
   el("h2", res.issues.length ? "What to fix, most urgent first" : "No issues found by these checks", box);
   const filters = el("div", "", box, "filters"), list = el("div", "", box, "card");
@@ -174,6 +188,19 @@ $("resend").onclick = async () => {
   const d = await (await fetch("/api/auth/resend", {method: "POST"})).json();
   $("status").textContent = d.message || d.detail;
 };
+async function wordpress(path, method, body) {
+  $("status").textContent = "Contacting WordPress...";
+  const r = await fetch(path, {method, headers: {"Content-Type": "application/json"}, body: body && JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  const text = d.message || (typeof d.detail === "string" ? d.detail : "Request failed. Check what you entered.");
+  $("status").textContent = text; alert(text);
+  return r.ok;
+}
+$("wpconnect").onclick = async () => {
+  const ok = await wordpress("/api/wordpress", "POST", {site: $("wpsite").value, username: $("wpuser").value, password: $("wppass").value});
+  if (ok) $("wppass").value = "";
+};
+$("wpdisconnect").onclick = () => wordpress("/api/wordpress", "DELETE");
 $("logout").onclick = async () => { await fetch("/api/auth/logout", {method: "POST"}); location.reload(); };
 refresh(); setInterval(refresh, 3000);
 </script></html>
