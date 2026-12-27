@@ -61,3 +61,12 @@ def test_password_reset_requests_are_limited():
     body = {"email": "nobody@example.com"}
     codes = [client.post("/api/auth/forgot", json=body).status_code for _ in range(6)]
     assert codes == [200] * 5 + [429]
+
+def test_deleting_an_account_removes_its_data():
+    client, email = new_user()
+    client.post("/api/scans", json={"url": "example.com"})
+    assert client.post("/api/account/delete", json={"password": "wrong-one"}).status_code == 403
+    assert client.post("/api/account/delete", json={"password": "password123"}).status_code == 200
+    assert client.get("/api/scans").status_code == 401
+    login = {"email": email, "password": "password123"}
+    assert client.post("/api/auth/login", json=login).status_code == 401

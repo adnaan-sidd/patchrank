@@ -38,13 +38,15 @@ button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
 <input id="password" type="password" aria-label="Password" placeholder="Password, 8+ characters">
 <input id="invite" aria-label="Invite code" placeholder="Invite code (new accounts)"></div>
 <div class="bar"><button class="main" id="signin">Log in</button><button id="signup">Create account</button></div>
-<p id="authmsg" role="alert"></p><p><a href="/reset" style="color:var(--blue)">Forgot password?</a></p></div>
+<p id="authmsg" role="alert"></p><p><a href="/privacy" style="color:var(--blue)">Privacy note</a></p><p><a href="/reset" style="color:var(--blue)">Forgot password?</a></p></div>
 <div class="app" id="app" hidden>
 <aside><div class="brand">PatchRank</div><p><button id="logout">Log out</button><button id="resend" hidden>Resend verification email</button></p><details><summary>Connect WordPress</summary>
 <input id="wpsite" placeholder="https://your-site.com" aria-label="Site address">
 <input id="wpuser" placeholder="WordPress username" aria-label="WordPress username">
 <input id="wppass" type="password" placeholder="Application password" aria-label="Application password">
-<button id="wpconnect">Connect</button><button id="wpdisconnect">Disconnect</button></details><h2>Your scans</h2>
+<button id="wpconnect">Connect</button><button id="wpdisconnect">Disconnect</button></details><details><summary>Delete account</summary><p class="mute">This removes your scans and connections.</p>
+<input id="delpass" type="password" placeholder="Your password" aria-label="Your password">
+<button id="delete">Delete permanently</button></details><h2>Your scans</h2>
 <div class="history" id="history"><p class="mute">No scans yet.</p></div></aside>
 <main>
 <div class="card"><h1>Scan a website</h1>
@@ -201,6 +203,14 @@ $("wpconnect").onclick = async () => {
   if (ok) $("wppass").value = "";
 };
 $("wpdisconnect").onclick = () => wordpress("/api/wordpress", "DELETE");
+$("delete").onclick = async () => {
+  if (!confirm("Delete your account and all its data? This cannot be undone.")) return;
+  const r = await fetch("/api/account/delete", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({password: $("delpass").value})});
+  const d = await r.json();
+  alert(d.message || (typeof d.detail === "string" ? d.detail : "Could not delete the account."));
+  if (r.ok) location.reload();
+};
 $("logout").onclick = async () => { await fetch("/api/auth/logout", {method: "POST"}); location.reload(); };
 refresh(); setInterval(refresh, 3000);
 </script></html>
