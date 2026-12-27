@@ -10,6 +10,8 @@ from web import run as run_audit  # reuses the working audit and fix logic
 
 app = FastAPI(title="PatchRank API")
 app.include_router(auth_router)
+from app.limits import limit_requests
+app.middleware("http")(limit_requests)
 from app.verify import require_verified, router as verify_router
 app.include_router(verify_router)
 from app.wordpress import router as wordpress_router

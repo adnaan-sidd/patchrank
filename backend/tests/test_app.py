@@ -55,3 +55,9 @@ def test_weekly_job_needs_the_secret():
 def test_audit_finds_a_missing_title():
     page = {"url": "https://a.test", "status": 200, "html": "<h1>Hi</h1>"}
     assert "no_title" in [i["code"] for i in audit([page])]
+
+def test_password_reset_requests_are_limited():
+    client = TestClient(main.app)
+    body = {"email": "nobody@example.com"}
+    codes = [client.post("/api/auth/forgot", json=body).status_code for _ in range(6)]
+    assert codes == [200] * 5 + [429]
