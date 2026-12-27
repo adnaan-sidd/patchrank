@@ -135,6 +135,14 @@ async function refresh() {
         diff.gone.forEach(i => el("p", `No longer reported: ${i.problem} (${i.url})`, c, "mute"));
         diff.new.forEach(i => el("p", `New: ${i.problem} (${i.url})`, c, i.severity));
       }
+      const watch = el("button", "Monitor this site weekly", $("report"));
+      const label = on => watch.textContent = on ? "Stop monitoring" : "Monitor this site weekly";
+      fetch(`/api/scans/${id}/monitor`).then(r => r.ok && r.json()).then(d => d && label(d.on));
+      watch.onclick = async () => {
+        const r = await fetch(`/api/scans/${id}/monitor`, {method: "POST"});
+        const d = await r.json();
+        if (r.ok) label(d.on); else $("status").textContent = d.detail;
+      };
       const link = el("a", "Download report", $("report"));
       link.href = `/api/scans/${id}/report`;
       link.style.color = "var(--blue)";

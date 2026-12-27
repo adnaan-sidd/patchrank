@@ -12,6 +12,8 @@ app = FastAPI(title="PatchRank API")
 app.include_router(auth_router)
 from app.verify import require_verified, router as verify_router
 app.include_router(verify_router)
+from app.monitor import router as monitor_router
+app.include_router(monitor_router)
 from app.reset import router as reset_router
 app.include_router(reset_router)
 from app.changes import router as changes_router
