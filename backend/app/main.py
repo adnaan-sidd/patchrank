@@ -20,6 +20,8 @@ with Session.begin() as db:
     for old in db.scalars(select(Scan).where(Scan.status == "running")):
         old.status, old.result = "failed", {"error": "Interrupted by a restart. Scan again."}
 
+from app.speed import add_speed
+
 class NewScan(BaseModel):
     url: str = Field(min_length=3, max_length=2000)
 
@@ -31,7 +33,7 @@ def as_dict(s, full=False):
 
 def process(scan_id: int, url: str):
     try:
-        status, result = "done", run_audit(url)
+        status, result = "done", add_speed(url, run_audit(url))
     except HTTPException as e:
         status, result = "failed", {"error": e.detail}
     except Exception as e:

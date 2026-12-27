@@ -31,6 +31,9 @@ def changes(scan_id: int, user: int = Depends(current_user)):
     if not previous or blocked(scan.result) or blocked(previous.result):
         return {"previous": None}
     old, new = keyed(previous.result), keyed(scan.result)
+    if "speed_score" not in previous.result or "speed_score" not in scan.result:
+        old = {k: v for k, v in old.items() if not k[1].startswith("speed_")}
+        new = {k: v for k, v in new.items() if not k[1].startswith("speed_")}
     return {"previous": previous.created.isoformat()[:10],
             "gone": [old[k] for k in old.keys() - new.keys()],
             "new": [new[k] for k in new.keys() - old.keys()],
