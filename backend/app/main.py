@@ -10,6 +10,8 @@ from web import run as run_audit  # reuses the working audit and fix logic
 
 app = FastAPI(title="PatchRank API")
 app.include_router(auth_router)
+from app.reset import router as reset_router
+app.include_router(reset_router)
 from app.changes import router as changes_router
 app.include_router(changes_router)
 from app.report import router as report_router

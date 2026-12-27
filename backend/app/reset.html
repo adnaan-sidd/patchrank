@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset password</title>
+<style>:root{color-scheme:light dark}body{font-family:system-ui;max-width:360px;margin:60px auto;padding:0 16px}
+input,button{font:inherit;padding:10px;width:100%;box-sizing:border-box;margin:6px 0}</style>
+<h1>Reset password</h1>
+<input id="value"><button id="go"></button><p id="msg" role="status"></p><p><a href="/">Back to log in</a></p>
+<script>
+const $ = id => document.getElementById(id), token = location.hash.slice(1);
+$("value").type = token ? "password" : "email";
+$("value").placeholder = token ? "New password, 8+ characters" : "Your account email";
+$("go").textContent = token ? "Set new password" : "Email me a reset link";
+$("go").onclick = async () => {
+  const body = token ? {token, password: $("value").value} : {email: $("value").value};
+  const r = await fetch("/api/auth/" + (token ? "reset" : "forgot"),
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await r.json();
+  $("msg").textContent = data.message || (typeof data.detail === "string" ? data.detail : "Check what you entered.");
+};
+</script>
