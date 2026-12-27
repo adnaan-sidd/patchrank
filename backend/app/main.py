@@ -10,6 +10,8 @@ from web import run as run_audit  # reuses the working audit and fix logic
 
 app = FastAPI(title="PatchRank API")
 app.include_router(auth_router)
+from app.verify import require_verified, router as verify_router
+app.include_router(verify_router)
 from app.reset import router as reset_router
 app.include_router(reset_router)
 from app.changes import router as changes_router
@@ -46,7 +48,7 @@ def process(scan_id: int, url: str):
         scan.status, scan.result = status, result
 
 @app.post("/api/scans", status_code=202)
-def create_scan(body: NewScan, tasks: BackgroundTasks, user: int = Depends(current_user)):
+def create_scan(body: NewScan, tasks: BackgroundTasks, user: int = Depends(require_verified)):
     with Session.begin() as db:
         since = now() - timedelta(days=1)
         used = db.scalar(select(func.count()).select_from(Scan).where(Scan.user_id == user, Scan.created > since))

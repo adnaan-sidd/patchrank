@@ -71,6 +71,8 @@ def reset(body: NewPassword):
         db.get(User, row.user_id).password = salt.hex() + ":" + digest(body.password, salt).hex()
         db.execute(delete(Login).where(Login.user_id == row.user_id))  # sign out everywhere
         db.delete(row)
+        from app.verify import Unverified
+        db.execute(delete(Unverified).where(Unverified.user_id == row.user_id))
     return {"message": "Password changed. You can now log in."}
 
 @router.get("/reset", response_class=HTMLResponse)

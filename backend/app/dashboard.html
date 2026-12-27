@@ -40,7 +40,7 @@ button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
 <div class="bar"><button class="main" id="signin">Log in</button><button id="signup">Create account</button></div>
 <p id="authmsg" role="alert"></p><p><a href="/reset" style="color:var(--blue)">Forgot password?</a></p></div>
 <div class="app" id="app" hidden>
-<aside><div class="brand">PatchRank</div><p><button id="logout">Log out</button></p><h2>Your scans</h2>
+<aside><div class="brand">PatchRank</div><p><button id="logout">Log out</button><button id="resend" hidden>Resend verification email</button></p><h2>Your scans</h2>
 <div class="history" id="history"><p class="mute">No scans yet.</p></div></aside>
 <main>
 <div class="card"><h1>Scan a website</h1>
@@ -103,7 +103,8 @@ async function api(path = "", options) {
   const r = await fetch("/api/scans" + path, options);
   if (r.status === 401) signedIn(false);
   else signedIn(true);
-  if (r.status === 429) throw new Error((await r.json()).detail);
+  if (r.status === 403) $("resend").hidden = false;
+  if (r.status === 429 || r.status === 403) throw new Error((await r.json()).detail);
   if (!r.ok) throw new Error("Request failed (" + r.status + ")");
   return r.json();
 }
@@ -161,6 +162,10 @@ async function auth(action) {
 $("signin").onclick = () => auth("login");
 $("signup").onclick = () => auth("register");
 $("password").onkeydown = e => { if (e.key === "Enter") auth("login"); };
+$("resend").onclick = async () => {
+  const d = await (await fetch("/api/auth/resend", {method: "POST"})).json();
+  $("status").textContent = d.message || d.detail;
+};
 $("logout").onclick = async () => { await fetch("/api/auth/logout", {method: "POST"}); location.reload(); };
 refresh(); setInterval(refresh, 3000);
 </script></html>

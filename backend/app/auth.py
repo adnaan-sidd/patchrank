@@ -1,6 +1,6 @@
 import hashlib, hmac, os, secrets, time
 from datetime import timedelta
-from fastapi import APIRouter, Cookie, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -38,7 +38,7 @@ def current_user(session: str | None = Cookie(None)) -> int:
     raise HTTPException(401, "Please log in")
 
 @router.post("/register")
-def register(c: Credentials, response: Response):
+def register(c: Credentials, response: Response, tasks: BackgroundTasks):
     code = os.getenv("INVITE_CODE", "")
     if os.getenv("RENDER") and not code:
         raise HTTPException(403, "Registration is closed")
@@ -53,6 +53,8 @@ def register(c: Credentials, response: Response):
             user_id = user.id
     except IntegrityError:
         raise HTTPException(409, "That email already has an account")
+    from app.verify import start  # imported here to avoid a circular import
+    start(user_id, c.email.lower(), tasks)
     return sign_in(response, user_id)
 
 @router.post("/login")
